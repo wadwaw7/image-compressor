@@ -736,7 +736,16 @@ setToken(data.access_token);
           return t;
         });
 
-        if (newTasks.some(t => local.tasks.get(t.id) === t && t.status === 1)) {
+        const remainingTasks = newTasks.filter(t => local.tasks.get(t.id) === t);
+        const succeeded = remainingTasks.filter(t => t.status === 1).length;
+        const failed = remainingTasks.filter(t => t.status === 2).length;
+        if (failed > 0) {
+          if (succeeded === 0) {
+            msg(els.uploadMsg, `本地压缩失败：${failed} 张图片未能压缩，请检查文件后重试。`, true);
+          } else {
+            msg(els.uploadMsg, `本地压缩结束：成功 ${succeeded} 张，失败 ${failed} 张。成功的结果可在任务列表下载。`, true);
+          }
+        } else if (succeeded > 0) {
           msg(els.uploadMsg, '本地压缩完成，可在任务列表中下载');
         }
       }catch(e){

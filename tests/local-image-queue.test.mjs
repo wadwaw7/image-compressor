@@ -67,12 +67,12 @@ function fixture({confirm=true, server=false}={}) {
   first.status=0; first._blob=null; queued.status=0;
   let release;
   let starts=0;
-  let completionMessage=false;
+  const batchMessages=[];
   Object.assign(f.context,{
     newTasks:[first,queued],fmt:'png',quality:80,opts:{concurrency:1},
     compressLocal:()=>{ starts++; return new Promise(r=>{release=r;}); },
     runPool:async(items,_limit,fn)=>{for(const item of items) await fn(item);},
-    msg:(_,m)=>{if(m.includes('本地压缩完成')) completionMessage=true;}
+    msg:(_,m)=>{if(m.startsWith('本地压缩')) batchMessages.push(m);}
   });
   const pending=new vm.Script('(async()=>{'+worker+'})()').runInContext(f.context);
   assert.equal(starts,1);
@@ -80,6 +80,44 @@ function fixture({confirm=true, server=false}={}) {
   assert.equal(starts,1); // the removed queued item never reached the encoder
   assert.equal(first._blob,null); // the removed in-flight result was discarded
   assert.equal(f.state.tasks.length,0);
-  assert.equal(completionMessage,false);
+  assert.deepEqual(batchMessages,[]);
 }
-console.log('6 queue regression cases passed (synthetic files, no network).');
+
+async function checkBatchOutcomes(outcomes) {
+  const f=fixture();
+  const tasks=outcomes.map((_,i)=>f.local.tasks.get(10+i));
+  for (const task of tasks) { task.status=0; task._blob=null; }
+  const messages=[];
+  let call=0;
+  Object.assign(f.context,{
+    newTasks:tasks,fmt:'png',quality:80,opts:{concurrency:1},
+    compressLocal:async()=>{
+      if(outcomes[call++] === 'fail') throw Error('synthetic decode failure');
+      return {name:'finished.png',size:1};
+    },
+    runPool:async(items,_limit,fn)=>{for(const item of items) await fn(item);},
+    msg:(_,message,error)=>messages.push({message,error:!!error}),
+    console:{error(){}}
+  });
+  await new vm.Script('(async()=>{'+worker+'})()').runInContext(f.context);
+  assert.equal(messages.length,1);
+  assert.equal(f.requests.length,0);
+  assert.deepEqual(tasks.map(task=>task.status),outcomes.map(result=>result === 'fail'?2:1));
+  return messages[0];
+}
+{
+  const result=await checkBatchOutcomes(['fail','fail']);
+  assert.equal(result.error,true);
+  assert.match(result.message,/本地压缩失败.*2 张/);
+}
+{
+  const result=await checkBatchOutcomes(['ok','fail']);
+  assert.equal(result.error,true);
+  assert.match(result.message,/成功 1 张，失败 1 张/);
+}
+{
+  const result=await checkBatchOutcomes(['ok','ok']);
+  assert.equal(result.error,false);
+  assert.match(result.message,/本地压缩完成/);
+}
+console.log('9 local queue regression cases passed (synthetic files, no network).');
