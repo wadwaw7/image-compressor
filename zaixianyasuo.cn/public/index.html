@@ -5,10 +5,10 @@
 <script src="./theme-flash.js?v=20260515"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="index,follow" />
-  <title>在线图片压缩工具 - 免费批量压缩PNG/JPG/WebP图片与视频，高清无损极速处理，支持证件照换底色去水印</title>
-  <meta name="description" content="免费在线图片压缩工具，支持PNG、JPG、WebP格式批量压缩和MP4等视频压缩。本地浏览器端处理确保隐私安全，无需上传任何服务器，画质损失小处理速度快。同时提供证件照换底色（蓝底红底白底一键切换）、AI智能去水印等实用工具。完全免费无需注册即可使用，适合电商运营、摄影后期、网页优化与社交媒体分享等场景。" />
+  <title>ImageCompressor 开源版 | 浏览器本地图片压缩</title>
+  <meta name="description" content="ImageCompressor 开源版：在浏览器中批量压缩 JPG、PNG 和 WebP 图片，本地图片压缩无需账户，不上传原图。" />
   <meta name="keywords" content="图片压缩,在线压缩,PNG压缩,JPG压缩,WebP压缩,批量压缩,图片优化,免费压缩工具,视频压缩,证件照换底色,去水印" />
-  <meta property="og:title" content="在线图片压缩工具 - 免费批量压缩PNG/JPG/WebP图片与视频，高清无损极速处理，支持证件照换底色去水印" />
+  <meta property="og:title" content="ImageCompressor 开源版 | 浏览器本地图片压缩" />
   <link rel="stylesheet" href="./shared.css?v=20260601" />
   <style>
     :root{
@@ -161,7 +161,7 @@
       <div id="drop-area" class="drop">
         <div class="icon">⬆</div>
         <div class="muted">将图片或视频拖到此处</div>
-        <div class="hint">支持拖拽上传图片和视频，或点击下方按钮选择文件（图片 ≤20MB，视频 ≤200MB）</div>
+        <div class="hint">本地图片压缩无需登录，原图不上传服务器；视频不支持浏览器本地压缩。</div>
         <button id="btn-browse" class="btn block">选择文件</button>
       </div>
     </div>
@@ -274,7 +274,7 @@
       </div>
       <div class="faq-item">
         <h2>上传的图片和视频安全吗？</h2>
-        <p>非常安全。默认使用本地处理模式，文件完全在您的浏览器中处理，不会上传到任何服务器。即使使用服务器模式，我们也不会查看、存储或分享您的文件。处理完成后服务器上的临时文件会自动删除。</p>
+        <p>本地图片模式在浏览器中处理文件，不上传原图。服务端处理与本地模式不同，需要把文件发送到服务器。</p>
       </div>
       <div class="faq-item">
         <h2>支持哪些图片和视频格式？</h2>
@@ -314,7 +314,7 @@
   <script>
     (function(){
       var s=document.createElement('script');
-      s.src = (location.protocol === 'file:' ? './app.js?v=20260601' : '/app.js?v=20260601');
+      s.src = (location.protocol === 'file:' ? './app.js?v=20261214' : '/app.js?v=20261214');
       document.head.appendChild(s);
       function navTo(p){ location.href = (location.protocol==='file:'? p : '/'+p); }
       var navAbout = document.getElementById('nav-about'), navPrivacy = document.getElementById('nav-privacy');

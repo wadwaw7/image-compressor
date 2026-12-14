@@ -30,7 +30,7 @@
 | **证件照换底色** | 一键换蓝底/红底/白底，预设尺寸 |
 | **AI 去水印** | 智能框选修复，本地处理 |
 
-> 💡 **本项目开源核心压缩引擎**。用户系统、云端加速、PWA、桌面/移动客户端等进阶功能请访问 [zaixianyasuo.cn](https://zaixianyasuo.cn)。
+> **开源版范围**：本仓库提供可独立运行的浏览器端图片压缩，以及供自托管的压缩后端。浏览器本地模式只处理图片，不需要账户或 API 密钥。线上服务的账号、托管队列、运营功能和部署配置不由本仓库提供。
 
 ## 📋 系统要求
 
@@ -46,6 +46,18 @@ cd image-compressor/zaixianyasuo.cn
 docker compose up -d
 # http://localhost:8001
 ```
+
+### 仅体验本地图片压缩
+
+不需要启动 Docker、配置账户或连接线上服务。克隆仓库后，在仓库根目录运行：
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1 --directory zaixianyasuo.cn/public
+```
+
+打开 `http://127.0.0.1:8000`，选一张 JPG、PNG 或 WebP 图片，点「全部压缩」，然后下载结果。
+
+维护者可运行 `node tests/local-image-queue.test.mjs`（Node.js 20+，无需安装依赖）。这个测试覆盖队列删除和压缩未完成时的删除，不会访问网络。
 
 ## 🛠 技术栈
 
