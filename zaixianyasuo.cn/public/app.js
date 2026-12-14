@@ -715,16 +715,20 @@ setToken(data.access_token);
         await runPool(newTasks, opts.concurrency, async function(t){
           try{
             var img3 = local.images.get(t.image_id);
+            if (!img3 || local.tasks.get(t.id) !== t) return null;
             var outFile = await compressLocal(img3.file, fmt, quality, {
               maxW: opts.maxW,
               maxH: opts.maxH,
               alpha: opts.alpha
             });
+            // An in-flight compression may finish after its image or task was removed.
+            if (local.tasks.get(t.id) !== t) return null;
             t._blob = outFile;
             t._filename = outFile.name;
             t.compressed_size = outFile.size;
             t.status = 1;
           }catch(err){
+            if (local.tasks.get(t.id) !== t) return null;
             console.error('local compress failed', err);
             t.status = 2;
           }
@@ -732,7 +736,18 @@ setToken(data.access_token);
           return t;
         });
 
-        msg(els.uploadMsg, '本地压缩完成，可在任务列表中下载');
+        const remainingTasks = newTasks.filter(t => local.tasks.get(t.id) === t);
+        const succeeded = remainingTasks.filter(t => t.status === 1).length;
+        const failed = remainingTasks.filter(t => t.status === 2).length;
+        if (failed > 0) {
+          if (succeeded === 0) {
+            msg(els.uploadMsg, `本地压缩失败：${failed} 张图片未能压缩，请检查文件后重试。`, true);
+          } else {
+            msg(els.uploadMsg, `本地压缩结束：成功 ${succeeded} 张，失败 ${failed} 张。成功的结果可在任务列表下载。`, true);
+          }
+        } else if (succeeded > 0) {
+          msg(els.uploadMsg, '本地压缩完成，可在任务列表中下载');
+        }
       }catch(e){
         msg(els.uploadMsg, '本地压缩失败：'+(e.message||e), true);
       }
@@ -832,6 +847,9 @@ setToken(data.access_token);
     // 本地模式或未登录：仅在前端清理完成任务
     if (!isServerMode) {
       const before = state.tasks.length;
+      for (const [id, task] of local.tasks) {
+        if (task.status === 1) local.tasks.delete(id);
+      }
       state.tasks = state.tasks.filter(t => t.status !== 1);
       renderTasks();
       msg(els.uploadMsg, `已在本地清除完成记录：${before - state.tasks.length} 条（本地模式）`);
@@ -917,6 +935,7 @@ setToken(data.access_token);
   async function deleteImagesByIds(ids){
     if(!ids || !ids.length){ msg(els.uploadMsg,'请先勾选要删除的图片', true); return; }
 
+    const isServerMode = useServer();
     var selectedImgs = state.images.filter(function(x){ return ids.indexOf(x.id) !== -1; });
     var names = selectedImgs.slice(0, 10).map(function(x){ return escapeHtml(x.filename); }).join('<br>');
     if (selectedImgs.length > 10) names += '<br>……等共 ' + selectedImgs.length + ' 张图片';
@@ -928,11 +947,15 @@ setToken(data.access_token);
     });
     if (!ok) return;
 
-    const isServerMode = !!state.token && useServer();
+    if (isServerMode !== useServer()) return;
 
     // 未登录或本地模式：只在前端删除，不调用后端
     if (!isServerMode) {
       const set = new Set(ids);
+      for (const id of set) local.images.delete(id);
+      for (const [id, task] of local.tasks) {
+        if (set.has(task.image_id)) local.tasks.delete(id);
+      }
       state.images = state.images.filter(x=>!set.has(x.id));
       state.selectedImg.clear();
       renderImages();
@@ -958,22 +981,27 @@ setToken(data.access_token);
   // 删除选中/全部
   if(els.btnDelSelected){ els.btnDelSelected.addEventListener('click', ()=>{ deleteImagesByIds(Array.from(state.selectedImg)); }); }
   if(els.btnDelAll){ els.btnDelAll.addEventListener('click', async ()=>{
-    if(!state.images.length){ msg(els.uploadMsg,'当前没有已上传图片', true); return; }
+    if(!state.images.length){ msg(els.uploadMsg,'当前队列没有文件', true); return; }
 
+    const isServerMode = useServer();
     var names = state.images.slice(0, 10).map(function(x){ return escapeHtml(x.filename); }).join('<br>');
     if (state.images.length > 10) names += '<br>……等共 ' + state.images.length + ' 张图片';
     var ok = await showConfirm({
       icon: '⚠️', title: '删除全部图片',
-      message: '即将删除当前账号的 全部 ' + state.images.length + ' 张 已上传图片及其压缩记录。',
+      message: isServerMode
+        ? '即将删除当前账号的 全部 ' + state.images.length + ' 张 已上传图片及其压缩记录。'
+        : '即将清除当前页面的全部本地文件和压缩结果，不会删除设备上的原文件。',
       detail: names,
       confirmText: '全部删除', danger: true
     });
     if (!ok) return;
 
-    const isServerMode = !!state.token && useServer();
+    // 确认框打开期间若切换模式，避免误用另一种删除路径。
+    if (isServerMode !== useServer()) return;
 
-    // 本地模式或未登录：只清空前端状态
     if (!isServerMode) {
+      local.images.clear();
+      local.tasks.clear();
       state.images = []; state.selectedImg.clear(); renderImages();
       state.tasks = []; renderTasks();
       msg(els.uploadMsg,'已在本地删除全部图片及其压缩记录（本地模式）');
@@ -1116,6 +1144,7 @@ setToken(data.access_token);
 
           // 本地模式或未登录：仅在前端删除
           if (!isServerMode) {
+            local.tasks.delete(id);
             state.tasks = state.tasks.filter(t => t.id !== id);
             renderTasks();
             msg(els.uploadMsg, '已在本地删除该压缩记录（本地模式）');

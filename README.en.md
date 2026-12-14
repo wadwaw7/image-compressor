@@ -29,7 +29,7 @@
 | **Background Change** | One-click blue/red/white background |
 | **Watermark Removal** | AI-powered inpainting, local processing |
 
-> 💡 **Core engine is open-source**. Advanced features (user accounts, cloud acceleration, PWA, desktop/mobile apps) available at [zaixianyasuo.cn](https://zaixianyasuo.cn).
+> **Open-source scope:** This repository provides browser-side image compression and a self-hostable compression backend. Local browser mode is image-only and needs no account or API key. Production accounts, hosted queues, service operations, and production deployment configuration are outside this repository's scope.
 
 ## 📋 Requirements
 
@@ -45,6 +45,18 @@ cd image-compressor/zaixianyasuo.cn
 docker compose up -d
 # http://localhost:8001
 ```
+
+### Try browser-only image compression
+
+No Docker, account or hosted service is needed. Run this from the cloned repository root:
+
+```bash
+python -m http.server 8000 --bind 127.0.0.1 --directory zaixianyasuo.cn/public
+```
+
+Open `http://127.0.0.1:8000`, select a JPG, PNG or WebP image, compress it, and download the result.
+
+Run `node tests/local-image-queue.test.mjs` (Node.js 20+, no dependencies) to check queue deletion, including deletion during compression. The test does not access the network.
 
 ## 🛠 Tech Stack
 
